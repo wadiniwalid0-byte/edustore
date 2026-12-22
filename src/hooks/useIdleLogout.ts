@@ -1,17 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { supabase } from '../supabase';
 
-const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 minutes (en millisecondes)
+const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 minutes
 const STORAGE_KEY = 'edustore_last_activity';
 
 export function useIdleLogout(isAuthenticated: boolean) {
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      localStorage.removeItem(STORAGE_KEY);
-      return;
-    }
+    if (!supabase) return;
 
     const logoutUser = async () => {
       localStorage.removeItem(STORAGE_KEY);
@@ -19,17 +16,18 @@ export function useIdleLogout(isAuthenticated: boolean) {
       window.location.reload();
     };
 
-    // Vérifie si plus de 5 min se sont écoulées (ex: fenêtre fermée puis rouverte)
-    const checkStoredInactivity = () => {
+    const isExpired = () => {
       const lastActivity = localStorage.getItem(STORAGE_KEY);
-      if (lastActivity && Date.now() - Number(lastActivity) >= INACTIVITY_LIMIT_MS) {
-        logoutUser();
-        return true;
-      }
-      return false;
+      return Boolean(lastActivity && Date.now() - Number(lastActivity) >= INACTIVITY_LIMIT_MS);
     };
 
-    if (checkStoredInactivity()) return;
+    // Vérifie dès l'ouverture de la page (avant même que React ne charge la session)
+    if (isExpired()) {
+      logoutUser();
+      return;
+    }
+
+    if (!isAuthenticated) return;
 
     const resetTimer = () => {
       localStorage.setItem(STORAGE_KEY, String(Date.now()));
@@ -40,13 +38,22 @@ export function useIdleLogout(isAuthenticated: boolean) {
     const events = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
     events.forEach((event) => window.addEventListener(event, resetTimer, { passive: true }));
 
-    // Vérifie aussi quand l'utilisateur revient sur l'onglet
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        if (!checkStoredInactivity()) resetTimer();
+        if (isExpired()) {
+          logoutUser();
+        } else {
+          resetTimer();
+        }
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // Sauvegarde l'heure exacte au moment où l'utilisateur ferme l'onglet
+    const handleBeforeUnload = () => {
+      localStorage.setItem(STORAGE_KEY, String(Date.now()));
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
 
     resetTimer();
 
@@ -54,6 +61,7 @@ export function useIdleLogout(isAuthenticated: boolean) {
       if (timerRef.current) window.clearTimeout(timerRef.current);
       events.forEach((event) => window.removeEventListener(event, resetTimer));
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [isAuthenticated]);
 }
