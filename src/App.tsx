@@ -8,6 +8,7 @@ import {
 import { Admin, type Editor } from './Admin'
 import { academicYear, categories, people, resources, dateLabel, demoStudent, kinds, normalize, samplePdf, sizeLabel, type Category, type Kind, type Person, type Resource } from './demo'
 import { supabase, changePassword, errorText, loadAccount, privateFile, recordDownload, updateFavorite, type DownloadLog } from './supabase'
+import { useIdleLogout } from './hooks/useIdleLogout';
 
 const panel = 'rounded-2xl border border-line bg-white dark:border-slate-700 dark:bg-slate-900'
 const control = 'min-h-11 rounded-lg border border-line bg-white px-3.5 text-sm font-medium text-ink dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
@@ -98,6 +99,7 @@ export default function App() {
   const [who, setWho] = useState<string | null>(supabase ? null : demoStudent)
   const [sessionUser, setSessionUser] = useState<string | null | undefined>(supabase ? undefined : null)
   const [adminId, setAdminId] = useState<string | null>(null)
+  useIdleLogout(Boolean(supabase && (sessionUser || who)));
   const [setupError, setSetupError] = useState('')
   const [retry, setRetry] = useState(0)
   const [authBusy, setAuthBusy] = useState(false)
