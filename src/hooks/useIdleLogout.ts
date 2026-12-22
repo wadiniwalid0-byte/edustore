@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { supabase } from '../utils/supabase/client'; // Vérifie le chemin de ton client Supabase
+import { supabase } from '../supabase';
 
 const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 minutes (en millisecondes)
 const STORAGE_KEY = 'edustore_last_activity';
